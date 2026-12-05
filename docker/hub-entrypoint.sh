@@ -75,12 +75,20 @@ start_wschat() {
   fi
   # The chat app owns its own database and creates it on first boot.
   local ws_db
-  ws_db=$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/websocket_chat";process.stdout.write(u.toString())')
+  ws_db=$(node -e 'const s=process.env.DATABASE_URL;const at=s.indexOf("@");const sl=s.indexOf("/",at);const q=s.indexOf("?",sl);process.stdout.write(s.slice(0,sl)+"/websocket_chat"+(q<0?"":s.slice(q)))')
   echo "hub: starting websocket-chat on ${WSCHAT_PORT}"
-  APP_ADDR=":${WSCHAT_PORT}" \
-  APP_BASE_URL="${RENDER_EXTERNAL_URL:-http://127.0.0.1:${WSCHAT_PORT}}${WSCHAT_PREFIX}" \
-  DATABASE_URL="${ws_db}" \
-  ./apps-bin/wsapi &
+  # A project app must never take the platform down: keep it in a loop and let
+  # nginx report 502 for this prefix while it restarts.
+  (
+    while true; do
+      APP_ADDR=":${WSCHAT_PORT}" \
+      APP_BASE_URL="${RENDER_EXTERNAL_URL:-http://127.0.0.1:${WSCHAT_PORT}}${WSCHAT_PREFIX}" \
+      DATABASE_URL="${ws_db}" \
+      ./apps-bin/wsapi
+      echo "hub: websocket-chat exited, restarting in 10s" >&2
+      sleep 10
+    done
+  ) &
   WSCHAT_PID=$!
 }
 WSCHAT_PID=""
