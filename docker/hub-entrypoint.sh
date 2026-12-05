@@ -119,6 +119,8 @@ start_whiteboard() {
   fi
   local wb_db
   wb_db=$(node -e 'const s=process.env.DATABASE_URL;const at=s.indexOf("@");const sl=s.indexOf("/",at);const q=s.indexOf("?",sl);process.stdout.write(s.slice(0,sl)+"/whiteboard"+(q<0?"":s.slice(q)))')
+  # lib/pq (behind the migration driver) rejects Render's sslmode=no-verify.
+  wb_db="${wb_db/sslmode=no-verify/sslmode=require}"
   echo "hub: preparing whiteboard database"
   WHITEBOARD_DATABASE_URL="${wb_db}" node docker/bootstrap-whiteboard.js \
     || echo "hub: whiteboard database bootstrap failed" >&2

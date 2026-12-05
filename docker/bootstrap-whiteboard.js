@@ -33,21 +33,27 @@ async function applyMigrations(url) {
   try {
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (version bigint primary key, dirty boolean not null default false)');
     const applied = new Set((await client.query('SELECT version FROM schema_migrations')).rows.map((r) => String(r.version)));
+    let latest = applied.size ? Math.max(...[...applied].map(Number)) : 0;
     for (const file of files) {
-      const version = String(Number(file.split('_')[0]));
-      if (applied.has(version)) continue;
+      const version = Number(file.split('_')[0]);
+      if (applied.has(String(version))) continue;
       const sql = fs.readFileSync(path.join(dir, file), 'utf8');
       await client.query('BEGIN');
       try {
         await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (version, dirty) VALUES ($1, false) ON CONFLICT (version) DO NOTHING', [version]);
         await client.query('COMMIT');
+        latest = Math.max(latest, version);
         console.log('applied migration ' + file);
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;
       }
     }
+    // golang-migrate keeps exactly one row holding the current version; the
+    // backend re-checks on boot, so leave the table in that shape.
+    await client.query('TRUNCATE schema_migrations');
+    await client.query('INSERT INTO schema_migrations (version, dirty) VALUES ($1, false)', [latest]);
+    console.log('schema at version ' + latest);
   } finally {
     await client.end();
   }
