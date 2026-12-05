@@ -63,6 +63,27 @@ PORT="${GATEWAY_PORT}" node dist/apps/gateway/src/main.js &
 GATEWAY_PID=$!
 
 PUBLIC_PORT="${PORT:-10000}"
+
+# Every extra project runs on its own loopback port; nginx publishes them.
+WSCHAT_PORT=10101
+WSCHAT_PREFIX=/p/websocket-chat
+
+start_wschat() {
+  if [ ! -x ./apps-bin/wsapi ]; then
+    echo "hub: wsapi binary missing, skipping websocket-chat"
+    return 0
+  fi
+  # The chat app owns its own database and creates it on first boot.
+  local ws_db
+  ws_db=$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/websocket_chat";process.stdout.write(u.toString())')
+  echo "hub: starting websocket-chat on ${WSCHAT_PORT}"
+  APP_ADDR=":${WSCHAT_PORT}" \
+  APP_BASE_URL="${RENDER_EXTERNAL_URL:-http://127.0.0.1:${WSCHAT_PORT}}${WSCHAT_PREFIX}" \
+  DATABASE_URL="${ws_db}" \
+  ./apps-bin/wsapi &
+  WSCHAT_PID=$!
+}
+WSCHAT_PID=""
 echo "starting nginx on ${PUBLIC_PORT}"
 sed "s/__PORT__/${PUBLIC_PORT}/" docker/nginx.conf.template > /tmp/nginx.conf
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
@@ -70,7 +91,7 @@ NGINX_PID=$!
 
 shutdown() {
   echo "shutting down"
-  kill "${NGINX_PID}" 2>/dev/null || true
+  kill "${NGINX_PID}" ${WSCHAT_PID} 2>/dev/null || true
   kill "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   wait "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   kill "${RABBIT_PID}" 2>/dev/null || true

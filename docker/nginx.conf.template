@@ -22,6 +22,10 @@ http {
     server 127.0.0.1:10001;
   }
 
+  upstream ws_chat {
+    server 127.0.0.1:10101;
+  }
+
   server {
     listen __PORT__;
     server_name _;
@@ -38,7 +42,28 @@ http {
       proxy_pass http://booking;
     }
 
-    # Everything else belongs to the booking platform for now.
+    # websocket-chat serves absolute URLs; rewrite them into the /p/ prefix
+    # so its pages and its WebSocket handshake work behind the hub.
+    location = /p/websocket-chat {
+      return 302 /p/websocket-chat/;
+    }
+
+    location /p/websocket-chat/ {
+      proxy_pass http://ws_chat/;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_set_header Accept-Encoding "";
+      proxy_buffering off;
+      proxy_read_timeout 3600s;
+      sub_filter_once off;
+      sub_filter_types text/html;
+      sub_filter 'href="/' 'href="/p/websocket-chat/';
+      sub_filter 'src="/' 'src="/p/websocket-chat/';
+      sub_filter 'fetch("/' 'fetch("/p/websocket-chat/';
+      sub_filter 'location.host + "/ws/' 'location.host + "/p/websocket-chat/ws/';
+    }
+
+    # Everything else belongs to the booking platform.
     location / {
       proxy_pass http://booking;
     }

@@ -8,6 +8,12 @@ FROM alpine:3.20 AS src
 RUN apk add --no-cache git
 RUN git clone --depth 1 https://github.com/chetansachan/Booking-System /src/booking
 
+FROM golang:1.23-alpine AS ws-build
+RUN apk add --no-cache git
+RUN git clone --depth 1 https://github.com/chetansachan/WebSocket /src/ws
+WORKDIR /src/ws
+RUN CGO_ENABLED=0 go build -o /out/wsapi ./cmd/api
+
 FROM node:22-alpine AS booking-build
 WORKDIR /app
 COPY --from=src /src/booking/backend/package.json /src/booking/backend/package-lock.json ./
@@ -28,6 +34,7 @@ COPY --from=booking-build /app/dist ./dist
 COPY --from=src /src/booking/backend/apps/booking/sql ./sql
 COPY --from=src /src/booking/backend/docker/bootstrap-db.js ./docker/bootstrap-db.js
 COPY --from=src /src/booking/backend/docker/rabbitmq-free.conf /etc/rabbitmq/rabbitmq.conf
+COPY --from=ws-build /out/wsapi ./apps-bin/wsapi
 COPY docker/nginx.conf.template ./docker/nginx.conf.template
 COPY docker/hub-entrypoint.sh ./docker/hub-entrypoint.sh
 RUN sed -i 's/\r$//' ./docker/hub-entrypoint.sh ./docker/bootstrap-db.js \
