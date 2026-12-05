@@ -17,7 +17,9 @@ RUN CGO_ENABLED=0 go build -o /out/wsapi ./cmd/api
 FROM golang:1.26 AS multiroom-build
 RUN git clone --depth 1 https://github.com/chetansachan/Multi-Room-ChatApp /src/multiroom
 WORKDIR /src/multiroom
-RUN go build -o /out/multiroom .
+# Static binary: the runtime stage is Alpine, so a cgo-linked glibc build
+# would fail to start there.
+RUN CGO_ENABLED=0 go build -o /out/multiroom .
 
 FROM node:22-alpine AS booking-build
 WORKDIR /app
