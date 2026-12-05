@@ -36,7 +36,9 @@ async function applyMigrations(url) {
     let latest = applied.size ? Math.max(...[...applied].map(Number)) : 0;
     for (const file of files) {
       const version = Number(file.split('_')[0]);
-      if (applied.has(String(version))) continue;
+      // schema_migrations holds only the current version, so compare
+      // against the highest applied one instead of exact membership.
+      if (version <= latest) continue;
       const sql = fs.readFileSync(path.join(dir, file), 'utf8');
       await client.query('BEGIN');
       try {
