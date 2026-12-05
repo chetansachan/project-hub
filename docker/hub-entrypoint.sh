@@ -47,6 +47,30 @@ if [ "${READY}" -ne 1 ]; then
   exit 1
 fi
 
+# `rabbitmq-diagnostics ping` answers as soon as the Erlang node is up, which is
+# before the AMQP listener accepts connections. Wait for the socket itself, or
+# the apps start against a closed port and the container exits.
+AMQP=0
+for i in $(seq 1 180); do
+  if (echo > /dev/tcp/127.0.0.1/5672) >/dev/null 2>&1; then
+    echo "hub: amqp listening after ${i}s"
+    AMQP=1
+    break
+  fi
+  if ! kill -0 "${RABBIT_PID}" 2>/dev/null; then
+    echo "hub: rabbitmq exited while waiting for amqp" >&2
+    tail -n 40 "${RABBITMQ_LOGS}" 2>/dev/null || true
+    exit 1
+  fi
+  sleep 1
+done
+
+if [ "${AMQP}" -ne 1 ]; then
+  echo "hub: amqp never accepted connections" >&2
+  tail -n 40 "${RABBITMQ_LOGS}" 2>/dev/null || true
+  exit 1
+fi
+
 echo "hub: provisioning database"
 node docker/bootstrap-db.js || exit 1
 
