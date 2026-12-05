@@ -92,7 +92,27 @@ start_wschat() {
   WSCHAT_PID=$!
 }
 WSCHAT_PID=""
+
+MULTIROOM_PORT=10102
+start_multiroom() {
+  if [ ! -x ./apps-bin/multiroom/app ]; then
+    echo "hub: multi-room-chat binary missing, skipping"
+    return 0
+  fi
+  echo "hub: starting multi-room-chat on ${MULTIROOM_PORT}"
+  (
+    while true; do
+      ( cd apps-bin/multiroom && PORT="${MULTIROOM_PORT}" ./app )
+      echo "hub: multi-room-chat exited, restarting in 10s" >&2
+      sleep 10
+    done
+  ) &
+  MULTIROOM_PID=$!
+}
+MULTIROOM_PID=""
+
 start_wschat
+start_multiroom
 echo "starting nginx on ${PUBLIC_PORT}"
 sed "s/__PORT__/${PUBLIC_PORT}/" docker/nginx.conf.template > /tmp/nginx.conf
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
@@ -100,7 +120,7 @@ NGINX_PID=$!
 
 shutdown() {
   echo "shutting down"
-  kill "${NGINX_PID}" ${WSCHAT_PID} 2>/dev/null || true
+  kill "${NGINX_PID}" ${WSCHAT_PID} ${MULTIROOM_PID} 2>/dev/null || true
   kill "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   wait "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   kill "${RABBIT_PID}" 2>/dev/null || true

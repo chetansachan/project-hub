@@ -26,6 +26,10 @@ http {
     server 127.0.0.1:10101;
   }
 
+  upstream multiroom {
+    server 127.0.0.1:10102;
+  }
+
   server {
     listen __PORT__;
     server_name _;
@@ -61,6 +65,18 @@ http {
       sub_filter 'src="/' 'src="/p/websocket-chat/';
       sub_filter 'fetch("/' 'fetch("/p/websocket-chat/';
       sub_filter 'location.host + "/ws/' 'location.host + "/p/websocket-chat/ws/';
+    }
+
+    location = /p/multi-room-chat {
+      return 302 /p/multi-room-chat/;
+    }
+
+    location /p/multi-room-chat/ {
+      proxy_pass http://multiroom/;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_buffering off;
+      proxy_read_timeout 3600s;
     }
 
     # Everything else belongs to the booking platform.

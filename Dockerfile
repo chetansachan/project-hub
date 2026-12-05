@@ -14,6 +14,11 @@ RUN git clone --depth 1 https://github.com/chetansachan/WebSocket /src/ws
 WORKDIR /src/ws
 RUN CGO_ENABLED=0 go build -o /out/wsapi ./cmd/api
 
+FROM golang:1.26 AS multiroom-build
+RUN git clone --depth 1 https://github.com/chetansachan/Multi-Room-ChatApp /src/multiroom
+WORKDIR /src/multiroom
+RUN go build -o /out/multiroom .
+
 FROM node:22-alpine AS booking-build
 WORKDIR /app
 COPY --from=src /src/booking/backend/package.json /src/booking/backend/package-lock.json ./
@@ -35,6 +40,8 @@ COPY --from=src /src/booking/backend/apps/booking/sql ./sql
 COPY --from=src /src/booking/backend/docker/bootstrap-db.js ./docker/bootstrap-db.js
 COPY --from=src /src/booking/backend/docker/rabbitmq-free.conf /etc/rabbitmq/rabbitmq.conf
 COPY --from=ws-build /out/wsapi ./apps-bin/wsapi
+COPY --from=multiroom-build /out/multiroom ./apps-bin/multiroom/app
+COPY --from=multiroom-build /src/multiroom/index.html ./apps-bin/multiroom/index.html
 COPY docker/nginx.conf.template ./docker/nginx.conf.template
 COPY docker/hub-entrypoint.sh ./docker/hub-entrypoint.sh
 RUN sed -i 's/\r$//' ./docker/hub-entrypoint.sh ./docker/bootstrap-db.js \
