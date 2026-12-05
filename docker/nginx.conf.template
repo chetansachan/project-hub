@@ -30,6 +30,10 @@ http {
     server 127.0.0.1:10102;
   }
 
+  upstream whiteboard {
+    server 127.0.0.1:10103;
+  }
+
   server {
     listen __PORT__;
     server_name _;
@@ -73,6 +77,20 @@ http {
 
     location /p/multi-room-chat/ {
       proxy_pass http://multiroom/;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+      proxy_buffering off;
+      proxy_read_timeout 3600s;
+    }
+
+    location = /p/whiteboard {
+      return 302 /p/whiteboard/;
+    }
+
+    # REST + websocket for the whiteboard backend; the UI is a static site
+    # at https://real-time-whiteboard-ztwp.onrender.com.
+    location /p/whiteboard/ {
+      proxy_pass http://whiteboard/;
       proxy_set_header Upgrade $http_upgrade;
       proxy_set_header Connection $connection_upgrade;
       proxy_buffering off;

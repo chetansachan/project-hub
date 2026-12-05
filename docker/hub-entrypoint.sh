@@ -111,8 +111,36 @@ start_multiroom() {
 }
 MULTIROOM_PID=""
 
+WHITEBOARD_PORT=10103
+start_whiteboard() {
+  if [ ! -x ./apps-bin/whiteboard/app ]; then
+    echo "hub: whiteboard binary missing, skipping"
+    return 0
+  fi
+  local wb_db
+  wb_db=$(node -e 'const s=process.env.DATABASE_URL;const at=s.indexOf("@");const sl=s.indexOf("/",at);const q=s.indexOf("?",sl);process.stdout.write(s.slice(0,sl)+"/whiteboard"+(q<0?"":s.slice(q)))')
+  echo "hub: preparing whiteboard database"
+  WHITEBOARD_DATABASE_URL="${wb_db}" node docker/bootstrap-whiteboard.js \
+    || echo "hub: whiteboard database bootstrap failed" >&2
+  echo "hub: starting whiteboard on ${WHITEBOARD_PORT}"
+  (
+    while true; do
+      HTTP_ADDR=":${WHITEBOARD_PORT}" \
+      DATABASE_URL="${wb_db}" \
+      CORS_ALLOWED_ORIGINS="${WHITEBOARD_ORIGINS:-http://localhost:5173}" \
+      LOG_FORMAT=json LOG_LEVEL=info \
+      ./apps-bin/whiteboard/app
+      echo "hub: whiteboard exited, restarting in 10s" >&2
+      sleep 10
+    done
+  ) &
+  WHITEBOARD_PID=$!
+}
+WHITEBOARD_PID=""
+
 start_wschat
 start_multiroom
+start_whiteboard
 echo "starting nginx on ${PUBLIC_PORT}"
 sed "s/__PORT__/${PUBLIC_PORT}/" docker/nginx.conf.template > /tmp/nginx.conf
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
@@ -120,7 +148,7 @@ NGINX_PID=$!
 
 shutdown() {
   echo "shutting down"
-  kill "${NGINX_PID}" ${WSCHAT_PID} ${MULTIROOM_PID} 2>/dev/null || true
+  kill "${NGINX_PID}" ${WSCHAT_PID} ${MULTIROOM_PID} ${WHITEBOARD_PID} 2>/dev/null || true
   kill "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   wait "${GATEWAY_PID}" "${BOOKING_PID}" "${AUTH_PID}" "${NOTIFICATION_PID}" 2>/dev/null || true
   kill "${RABBIT_PID}" 2>/dev/null || true

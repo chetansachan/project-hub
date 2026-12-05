@@ -21,6 +21,11 @@ WORKDIR /src/multiroom
 # would fail to start there.
 RUN CGO_ENABLED=0 go build -o /out/multiroom .
 
+FROM golang:1.26 AS whiteboard-build
+RUN git clone --depth 1 https://github.com/chetansachan/Real-time-Whiteboard-App /src/whiteboard
+WORKDIR /src/whiteboard/backend
+RUN CGO_ENABLED=0 go build -o /out/whiteboard ./cmd
+
 FROM node:22-alpine AS booking-build
 WORKDIR /app
 COPY --from=src /src/booking/backend/package.json /src/booking/backend/package-lock.json ./
@@ -44,9 +49,12 @@ COPY --from=src /src/booking/backend/docker/rabbitmq-free.conf /etc/rabbitmq/rab
 COPY --from=ws-build /out/wsapi ./apps-bin/wsapi
 COPY --from=multiroom-build /out/multiroom ./apps-bin/multiroom/app
 COPY --from=multiroom-build /src/multiroom/index.html ./apps-bin/multiroom/index.html
+COPY --from=whiteboard-build /out/whiteboard ./apps-bin/whiteboard/app
+COPY --from=whiteboard-build /src/whiteboard/backend/migrations ./migrations-whiteboard
+COPY docker/bootstrap-whiteboard.js ./docker/bootstrap-whiteboard.js
 COPY docker/nginx.conf.template ./docker/nginx.conf.template
 COPY docker/hub-entrypoint.sh ./docker/hub-entrypoint.sh
-RUN sed -i 's/\r$//' ./docker/hub-entrypoint.sh ./docker/bootstrap-db.js \
+RUN sed -i 's/\r$//' ./docker/hub-entrypoint.sh ./docker/bootstrap-db.js ./docker/bootstrap-whiteboard.js \
  && chmod +x ./docker/hub-entrypoint.sh \
  && mkdir -p /var/log/nginx /run/nginx
 
