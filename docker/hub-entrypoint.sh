@@ -84,6 +84,7 @@ start_wschat() {
   WSCHAT_PID=$!
 }
 WSCHAT_PID=""
+start_wschat
 echo "starting nginx on ${PUBLIC_PORT}"
 sed "s/__PORT__/${PUBLIC_PORT}/" docker/nginx.conf.template > /tmp/nginx.conf
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
