@@ -26,7 +26,7 @@ async function ensureDatabase(url, target) {
 }
 
 async function applyMigrations(url) {
-  const dir = path.join(__dirname, '..', 'migrations-whiteboard');
+  const dir = path.join(__dirname, '..', 'apps-bin', 'whiteboard', 'migrations');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.up.sql')).sort();
   const client = new Client({ connectionString: url });
   await client.connect();

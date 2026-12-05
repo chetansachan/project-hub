@@ -127,11 +127,12 @@ start_whiteboard() {
   echo "hub: starting whiteboard on ${WHITEBOARD_PORT}"
   (
     while true; do
-      HTTP_ADDR=":${WHITEBOARD_PORT}" \
-      DATABASE_URL="${wb_db}" \
-      CORS_ALLOWED_ORIGINS="${WHITEBOARD_ORIGINS:-http://localhost:5173}" \
-      LOG_FORMAT=json LOG_LEVEL=info \
-      ./apps-bin/whiteboard/app
+      ( cd apps-bin/whiteboard \
+        && HTTP_ADDR=":${WHITEBOARD_PORT}" \
+           DATABASE_URL="${wb_db}" \
+           CORS_ALLOWED_ORIGINS="${WHITEBOARD_ORIGINS:-http://localhost:5173}" \
+           LOG_FORMAT=json LOG_LEVEL=info \
+           ./app )
       echo "hub: whiteboard exited, restarting in 10s" >&2
       sleep 10
     done

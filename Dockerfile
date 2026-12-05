@@ -50,7 +50,8 @@ COPY --from=ws-build /out/wsapi ./apps-bin/wsapi
 COPY --from=multiroom-build /out/multiroom ./apps-bin/multiroom/app
 COPY --from=multiroom-build /src/multiroom/index.html ./apps-bin/multiroom/index.html
 COPY --from=whiteboard-build /out/whiteboard ./apps-bin/whiteboard/app
-COPY --from=whiteboard-build /src/whiteboard/backend/migrations ./migrations-whiteboard
+# The backend opens "file://migrations" relative to its working directory.
+COPY --from=whiteboard-build /src/whiteboard/backend/migrations ./apps-bin/whiteboard/migrations
 COPY docker/bootstrap-whiteboard.js ./docker/bootstrap-whiteboard.js
 COPY docker/nginx.conf.template ./docker/nginx.conf.template
 COPY docker/hub-entrypoint.sh ./docker/hub-entrypoint.sh
